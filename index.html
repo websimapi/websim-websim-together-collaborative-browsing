@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSim Together - Collaborative Browsing</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            z-index: 1000;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .role-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 1rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .role-host {
+            background: rgba(34, 197, 94, 0.8);
+            color: white;
+        }
+
+        .role-guest {
+            background: rgba(99, 102, 241, 0.8);
+            color: white;
+        }
+
+        .main-content {
+            flex: 1;
+            position: relative;
+            display: flex;
+        }
+
+        .iframe-container {
+            flex: 1;
+            position: relative;
+            background: white;
+            border-radius: 8px;
+            margin: 1rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .websim-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 8px;
+        }
+
+        .sidebar {
+            width: 300px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 1rem;
+            color: white;
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            margin-bottom: 1rem;
+            font-size: 1.1rem;
+        }
+
+        .user-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .user-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.5rem;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .user-item img {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+        }
+
+        .permission-controls {
+            margin-top: 2rem;
+        }
+
+        .permission-button {
+            width: 100%;
+            padding: 0.75rem;
+            border: none;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 0.5rem;
+        }
+
+        .permission-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .request-permission {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .grant-permission {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+        }
+
+        .revoke-permission {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+        }
+
+        .cursor {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+            z-index: 10000;
+            transition: transform 0.1s ease;
+        }
+
+        .cursor-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--cursor-color);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 0 2px white, 0 0 0 3px var(--cursor-color);
+        }
+
+        .cursor-label {
+            position: absolute;
+            top: 25px;
+            left: 10px;
+            background: var(--cursor-color);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .no-iframe-message {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.2rem;
+            text-align: center;
+        }
+
+        .url-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .url-input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .url-input:focus {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.6);
+        }
+
+        .load-button {
+            width: 100%;
+            padding: 0.75rem;
+            border: none;
+            border-radius: 6px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .load-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: 200px;
+                order: 2;
+            }
+            
+            .iframe-container {
+                order: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">WebSim Together</div>
+            <div class="user-info">
+                <img id="user-avatar" class="user-avatar" src="" alt="User">
+                <span id="username"></span>
+                <span id="role-badge" class="role-badge"></span>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="iframe-container">
+                <iframe id="websim-iframe" class="websim-iframe" style="display: none;"></iframe>
+                <div id="no-iframe-message" class="no-iframe-message">
+                    <div>
+                        <h3>Waiting for host to load a WebSim page...</h3>
+                        <p>Only hosts can navigate and control the shared experience</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <h3>Connected Users</h3>
+                <div id="user-list" class="user-list"></div>
+
+                <div id="host-controls" class="permission-controls" style="display: none;">
+                    <h3>Host Controls</h3>
+                    <input type="text" id="url-input" class="url-input" placeholder="Enter WebSim URL (websim.com/...)">
+                    <button id="load-button" class="load-button">Load Page</button>
+                </div>
+
+                <div id="guest-controls" class="permission-controls" style="display: none;">
+                    <h3>Interaction</h3>
+                    <button id="request-permission" class="permission-button request-permission">Request Control</button>
+                </div>
+
+                <div id="permission-requests" class="permission-controls" style="display: none;">
+                    <h3>Permission Requests</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const room = new WebsimSocket();
+        let isHost = false;
+        let hasPermission = false;
+        let currentUrl = '';
+
+        const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#ffeaa7', '#dda0dd', '#98d8c8'];
+        const userColors = {};
+
+        async function initialize() {
+            await room.initialize();
+            
+            const currentUser = room.peers[room.clientId];
+            document.getElementById('username').textContent = currentUser.username;
+            document.getElementById('user-avatar').src = currentUser.avatarUrl;
+
+            // Determine if this user is the host (first to join)
+            const userIds = Object.keys(room.peers);
+            isHost = userIds.length === 1 || room.roomState.hostId === room.clientId;
+
+            if (isHost && !room.roomState.hostId) {
+                room.updateRoomState({
+                    hostId: room.clientId,
+                    currentUrl: ''
+                });
+            }
+
+            updateUI();
+            setupEventHandlers();
+        }
+
+        function updateUI() {
+            const rolebadge = document.getElementById('role-badge');
+            const hostControls = document.getElementById('host-controls');
+            const guestControls = document.getElementById('guest-controls');
+            const permissionRequests = document.getElementById('permission-requests');
+
+            if (isHost) {
+                rolebadge.textContent = 'Host';
+                rolebadge.className = 'role-badge role-host';
+                hostControls.style.display = 'block';
+                guestControls.style.display = 'none';
+                permissionRequests.style.display = 'block';
+            } else {
+                rolebadge.textContent = 'Guest';
+                rolebadge.className = 'role-badge role-guest';
+                hostControls.style.display = 'none';
+                guestControls.style.display = 'block';
+                permissionRequests.style.display = 'none';
+            }
+
+            updateUserList();
+            updateIframe();
+        }
+
+        function updateUserList() {
+            const userList = document.getElementById('user-list');
+            userList.innerHTML = '';
+
+            Object.values(room.peers).forEach(peer => {
+                if (!userColors[peer.id]) {
+                    userColors[peer.id] = colors[Object.keys(userColors).length % colors.length];
+                }
+
+                const userItem = document.createElement('div');
+                userItem.className = 'user-item';
+                userItem.innerHTML = `
+                    <img src="${peer.avatarUrl}" alt="${peer.username}">
+                    <span>${peer.username}</span>
+                    ${peer.id === room.roomState.hostId ? '<span style="color: #22c55e;">👑</span>' : ''}
+                    ${room.presence[peer.id]?.hasPermission ? '<span style="color: #60a5fa;">🎮</span>' : ''}
+                `;
+                userList.appendChild(userItem);
+            });
+        }
+
+        function updateIframe() {
+            const iframe = document.getElementById('websim-iframe');
+            const noIframeMessage = document.getElementById('no-iframe-message');
+            
+            if (room.roomState.currentUrl) {
+                iframe.src = room.roomState.currentUrl;
+                iframe.style.display = 'block';
+                noIframeMessage.style.display = 'none';
+            } else {
+                iframe.style.display = 'none';
+                noIframeMessage.style.display = 'flex';
+            }
+        }
+
+        function setupEventHandlers() {
+            // Host controls
+            document.getElementById('load-button').addEventListener('click', () => {
+                const url = document.getElementById('url-input').value.trim();
+                if (url && isHost) {
+                    // Ensure URL is on websim.com domain
+                    let websimUrl = url;
+                    if (!url.startsWith('http')) {
+                        websimUrl = url.startsWith('websim.com') ? `https://${url}` : `https://websim.com/${url}`;
+                    }
+                    if (!websimUrl.includes('websim.com')) {
+                        alert('URL must be on websim.com domain');
+                        return;
+                    }
+                    
+                    room.updateRoomState({
+                        currentUrl: websimUrl
+                    });
+                }
+            });
+
+            // Guest controls
+            document.getElementById('request-permission').addEventListener('click', () => {
+                if (!isHost) {
+                    room.requestPresenceUpdate(room.roomState.hostId, {
+                        type: 'requestPermission',
+                        clientId: room.clientId
+                    });
+                }
+            });
+
+            // Mouse tracking
+            document.addEventListener('mousemove', (e) => {
+                const rect = document.getElementById('websim-iframe').getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width) * 100;
+                const y = ((e.clientY - rect.top) / rect.height) * 100;
+                
+                room.updatePresence({
+                    mouseX: x,
+                    mouseY: y
+                });
+            });
+
+            // Click passthrough
+            document.addEventListener('click', (e) => {
+                if (hasPermission || isHost) {
+                    const rect = document.getElementById('websim-iframe').getBoundingClientRect();
+                    const x = ((e.clientX - rect.left) / rect.width) * 100;
+                    const y = ((e.clientY - rect.top) / rect.height) * 100;
+                    
+                    room.send({
+                        type: 'click',
+                        x: x,
+                        y: y,
+                        echo: false
+                    });
+                }
+            });
+
+            // Keyboard passthrough
+            document.addEventListener('keydown', (e) => {
+                if (hasPermission || isHost) {
+                    room.send({
+                        type: 'keydown',
+                        key: e.key,
+                        code: e.code,
+                        echo: false
+                    });
+                }
+            });
+        }
+
+        function renderCursors() {
+            // Remove existing cursors
+            document.querySelectorAll('.cursor').forEach(cursor => cursor.remove());
+
+            // Add cursors for other users
+            Object.entries(room.presence).forEach(([clientId, presence]) => {
+                if (clientId !== room.clientId && presence.mouseX !== undefined && presence.mouseY !== undefined) {
+                    const cursor = document.createElement('div');
+                    cursor.className = 'cursor';
+                    cursor.style.setProperty('--cursor-color', userColors[clientId] || '#666');
+                    
+                    const iframe = document.getElementById('websim-iframe');
+                    const rect = iframe.getBoundingClientRect();
+                    const x = rect.left + (presence.mouseX / 100) * rect.width;
+                    const y = rect.top + (presence.mouseY / 100) * rect.height;
+                    
+                    cursor.style.left = x + 'px';
+                    cursor.style.top = y + 'px';
+                    
+                    cursor.innerHTML = `
+                        <div class="cursor-dot"></div>
+                        <div class="cursor-label">${room.peers[clientId]?.username || 'Unknown'}</div>
+                    `;
+                    
+                    document.body.appendChild(cursor);
+                }
+            });
+        }
+
+        // Subscribe to room state changes
+        room.subscribeRoomState((roomState) => {
+            if (roomState.hostId && !isHost && roomState.hostId !== room.clientId) {
+                // We're not the host
+                isHost = false;
+            }
+            updateUI();
+        });
+
+        // Subscribe to presence changes
+        room.subscribePresence((presence) => {
+            updateUserList();
+            renderCursors();
+        });
+
+        // Handle permission requests
+        room.subscribePresenceUpdateRequests((request, fromClientId) => {
+            if (request.type === 'requestPermission' && isHost) {
+                const requesterName = room.peers[fromClientId]?.username || 'Unknown';
+                if (confirm(`${requesterName} wants to control the shared experience. Grant permission?`)) {
+                    room.requestPresenceUpdate(fromClientId, {
+                        type: 'grantPermission'
+                    });
+                }
+            } else if (request.type === 'grantPermission') {
+                hasPermission = true;
+                room.updatePresence({
+                    hasPermission: true
+                });
+                alert('Permission granted! You can now interact with the shared experience.');
+            }
+        });
+
+        // Handle events
+        room.onmessage = (event) => {
+            const data = event.data;
+            switch (data.type) {
+                case 'connected':
+                    console.log(`${data.username} connected`);
+                    break;
+                case 'disconnected':
+                    console.log(`${data.username} disconnected`);
+                    break;
+                case 'click':
+                    // Forward click to iframe if we're the host
+                    if (isHost) {
+                        const iframe = document.getElementById('websim-iframe');
+                        if (iframe.contentWindow) {
+                            // This would need iframe cooperation for actual click forwarding
+                            console.log(`Click at ${data.x}%, ${data.y}%`);
+                        }
+                    }
+                    break;
+                case 'keydown':
+                    // Forward keydown to iframe if we're the host
+                    if (isHost) {
+                        console.log(`Key pressed: ${data.key}`);
+                    }
+                    break;
+            }
+        };
+
+        // Initialize the room
+        initialize();
+    </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
+
